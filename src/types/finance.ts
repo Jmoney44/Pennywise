@@ -54,9 +54,19 @@ export type IncomeEntry = {
   splits: AllocationSplit[];
 };
 
+export type ExpenseEntry = {
+  id: string;
+  description: string;
+  amount: number;
+  category: string;
+  accountId: string;
+  date: string;
+};
+
 export type FinanceData = {
   accounts: BankAccount[];
   goals: FinancialGoal[];
   allocations: MoneyAllocation[];
   income: IncomeEntry[];
+  expenses: ExpenseEntry[];
 };

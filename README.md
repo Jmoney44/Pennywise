@@ -1,6 +1,6 @@
 # Pennywise
 
-A responsive personal finance dashboard starter built with Next.js, TypeScript, Tailwind CSS, and Supabase.
+A responsive personal finance app built with Next.js, TypeScript, Tailwind CSS, and Supabase. Users can create an account, keep private finance data, plan income allocations, record income, and track expenses.
 
 ## Run locally
 
@@ -13,7 +13,11 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Supabase setup
 
-Copy `.env.local.example` to `.env.local` and add your Supabase project URL and publishable anon key. The browser client is available from `src/lib/supabase/client.ts`; it reports a clear configuration error if called before the variables are set. No Supabase project or financial data is connected in this initial frontend phase.
+1. Copy `.env.example` to `.env.local` and set your Supabase project URL and publishable key. The legacy anon key environment name is also supported.
+2. In the Supabase SQL Editor, run [`supabase/migrations/20261201103000_create_finance_data.sql`](./supabase/migrations/20261201103000_create_finance_data.sql). The table uses row-level security so authenticated users can only read or change their own finance data.
+3. In Supabase Authentication settings, enable email/password sign-up. Set the Site URL to your deployed site and add `http://localhost:3000/auth/callback` and your deployed `/auth/callback` URL to the redirect URL allow list.
+
+The app uses Supabase Auth for sign-up, login, and logout. Finance data is saved in a per-user JSONB row protected by row-level security. Never put a Supabase service-role key in the browser or in `NEXT_PUBLIC_*` environment variables.
 
 ## Project structure
 
@@ -27,7 +31,7 @@ src/
   types/               Shared finance data types
 ```
 
-Dashboard figures are derived by `calculateFinancialSummary` from a typed snapshot. The initial snapshot is intentionally empty, so the interface does not present sample financial records.
+When an account is first used on a browser that has older Pennywise local data, the app offers to import that data into the signed-in user's workspace or start fresh. Dashboard figures use the signed-in user's saved accounts, income, expenses, and goals.
 
 ## Available scripts
 

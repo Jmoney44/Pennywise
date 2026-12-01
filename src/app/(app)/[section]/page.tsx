@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { navigationItems } from "@/components/layout/navigation-items";
 import { useFinanceStore } from "@/lib/finance-store";
 import { formatNaira } from "@/lib/format-currency";
-import type { AllocationSplit, BankAccount, FinancialGoal, MoneyAllocation } from "@/types/finance";
+import type { AllocationSplit, BankAccount, ExpenseEntry, FinancialGoal, MoneyAllocation } from "@/types/finance";
 
 const sectionItems = navigationItems.filter((item) => item.href !== "/");
 
@@ -42,6 +42,9 @@ export default function SectionPage({
   }
   if (section === "income") {
     return <IncomePage itemLabel={item.label} data={data} setData={setData} />;
+  }
+  if (section === "expenses") {
+    return <ExpensesPage itemLabel={item.label} data={data} setData={setData} />;
   }
 
   return (
@@ -389,6 +392,143 @@ function IncomePage({ itemLabel, data, setData }: StoreProps) {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+const expenseCategories = [
+  "Housing",
+  "Food",
+  "Transport",
+  "Utilities",
+  "Health",
+  "Shopping",
+  "Entertainment",
+  "Other",
+] as const;
+
+function ExpensesPage({ itemLabel, data, setData }: StoreProps) {
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState<(typeof expenseCategories)[number]>("Other");
+  const [accountId, setAccountId] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  function addExpense(event: FormEvent) {
+    event.preventDefault();
+    const numericAmount = Number(amount);
+    if (!description.trim() || numericAmount <= 0 || !accountId) return;
+
+    const expense: ExpenseEntry = {
+      id: makeId("expense"),
+      description: description.trim(),
+      amount: numericAmount,
+      category,
+      accountId,
+      date,
+    };
+
+    setData((current) => ({
+      ...current,
+      accounts: current.accounts.map((account) => (
+        account.id === accountId
+          ? { ...account, balance: account.balance - numericAmount }
+          : account
+      )),
+      expenses: [expense, ...current.expenses],
+    }));
+    setDescription("");
+    setAmount("");
+  }
+
+  function removeExpense(expense: ExpenseEntry) {
+    setData((current) => ({
+      ...current,
+      accounts: current.accounts.map((account) => (
+        account.id === expense.accountId
+          ? { ...account, balance: account.balance + expense.amount }
+          : account
+      )),
+      expenses: current.expenses.filter((item) => item.id !== expense.id),
+    }));
+  }
+
+  return (
+    <div className="page-stack">
+      <PageHeader label={itemLabel} description="Record what you spend and see how it affects your account balances." />
+      <div className="finance-layout">
+        <form className="panel finance-form" onSubmit={addExpense}>
+          <h2>Record an expense</h2>
+          {data.accounts.length === 0 && <p className="form-warning">Add a bank account before recording an expense.</p>}
+          <label>
+            Description
+            <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Weekly groceries" required />
+          </label>
+          <label>
+            Category
+            <select value={category} onChange={(event) => setCategory(event.target.value as (typeof expenseCategories)[number])}>
+              {expenseCategories.map((expenseCategory) => <option key={expenseCategory}>{expenseCategory}</option>)}
+            </select>
+          </label>
+          <label>
+            Amount
+            <input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="₦0.00" required />
+          </label>
+          <label>
+            Paid from
+            <select value={accountId} onChange={(event) => setAccountId(event.target.value)} required>
+              <option value="">Select account</option>
+              {data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </select>
+          </label>
+          <label>
+            Date
+            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+          </label>
+          <button className="primary-button" type="submit" disabled={data.accounts.length === 0 || Number(amount) <= 0}>
+            <Plus size={16} /> Add expense
+          </button>
+        </form>
+
+        <section className="panel finance-list">
+          <div className="panel-heading">
+            <div>
+              <h2>Expense history</h2>
+              <p>{data.expenses.length} expense{data.expenses.length === 1 ? "" : "s"} recorded</p>
+            </div>
+            <strong className="expense-total">
+              {formatNaira(data.expenses.reduce((total, expense) => total + expense.amount, 0))}
+            </strong>
+          </div>
+          {data.expenses.length === 0 ? (
+            <p className="inline-empty">No expenses yet. Add one to start tracking your spending.</p>
+          ) : (
+            <div className="expense-list">
+              {data.expenses.map((expense) => {
+                const account = data.accounts.find((item) => item.id === expense.accountId);
+                return (
+                  <article className="expense-row" key={expense.id}>
+                    <div className="expense-category-mark">{expense.category.slice(0, 1)}</div>
+                    <div className="expense-row-info">
+                      <strong>{expense.description}</strong>
+                      <span>{expense.category} · {expense.date} · {account?.name || "Account removed"}</span>
+                    </div>
+                    <strong className="expense-row-amount">-{formatNaira(expense.amount)}</strong>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Remove ${expense.description}`}
+                      onClick={() => removeExpense(expense)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

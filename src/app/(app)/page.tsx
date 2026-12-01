@@ -10,7 +10,24 @@ export default function DashboardPage() {
   const [data] = useFinanceStore();
   const totalBalance = data.accounts.reduce((total, account) => total + account.balance, 0);
   const income = data.income.reduce((total, entry) => total + entry.amount, 0);
+  const expenses = data.expenses.reduce((total, entry) => total + entry.amount, 0);
   const savings = data.goals.reduce((total, goal) => total + goal.currentAmount, 0);
+  const activity = [
+    ...data.income.map((entry) => ({
+      id: entry.id,
+      label: entry.source,
+      date: entry.date,
+      amount: entry.amount,
+      type: "Income" as const,
+    })),
+    ...data.expenses.map((entry) => ({
+      id: entry.id,
+      label: entry.description,
+      date: entry.date,
+      amount: entry.amount,
+      type: "Expense" as const,
+    })),
+  ].sort((first, second) => second.date.localeCompare(first.date)).slice(0, 6);
 
   return (
     <div className="page-stack">
@@ -45,7 +62,7 @@ export default function DashboardPage() {
         />
         <MetricCard
           title="Expenses"
-          amount={formatNaira(0)}
+          amount={formatNaira(expenses)}
           icon={ArrowUpRight}
           tone="orange"
           detail="Recorded expenses"
@@ -72,14 +89,33 @@ export default function DashboardPage() {
           <div className="panel-heading">
             <div>
               <h2>Financial activity</h2>
-              <p>Income and expenses will appear here as you add data.</p>
+              <p>Your latest recorded income and expenses.</p>
             </div>
             <span className="panel-icon"><Activity size={18} /></span>
           </div>
-          <EmptyState
-            title="No activity to show yet"
-            description="Once you connect an account or record an entry, your financial activity will show here."
-          />
+          {activity.length === 0 ? (
+            <EmptyState
+              title="No activity to show yet"
+              description="Record income or an expense to see your financial activity here."
+            />
+          ) : (
+            <div className="activity-list">
+              {activity.map((entry) => (
+                <article className="activity-row" key={`${entry.type}-${entry.id}`}>
+                  <div className={`activity-type-icon activity-type-${entry.type.toLowerCase()}`}>
+                    {entry.type === "Income" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                  </div>
+                  <div className="activity-row-info">
+                    <strong>{entry.label}</strong>
+                    <span>{entry.date} · {entry.type}</span>
+                  </div>
+                  <strong className={`activity-amount activity-amount-${entry.type.toLowerCase()}`}>
+                    {entry.type === "Expense" ? "-" : "+"}{formatNaira(entry.amount)}
+                  </strong>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="panel getting-started-panel">

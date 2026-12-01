@@ -571,6 +571,236 @@ a {
   opacity: 0.65;
 }
 
+.savings-metric-grid,
+.report-metric-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.savings-panels,
+.reports-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.savings-panel,
+.report-panel {
+  min-width: 0;
+  padding: 21px;
+}
+
+.section-action {
+  flex: 0 0 auto;
+  color: #28704f;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.section-action:hover {
+  text-decoration: underline;
+}
+
+.section-empty {
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  color: #879189;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.section-empty p {
+  max-width: 340px;
+  margin: 0;
+}
+
+.savings-goal-grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 17px;
+}
+
+.savings-goal-date {
+  margin: 10px 0 0;
+  color: #8a968e;
+  font-size: 10px;
+}
+
+.savings-account-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 15px;
+}
+
+.savings-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #eff2ef;
+  padding: 13px 0;
+}
+
+.savings-account-row:last-child {
+  border-bottom: 0;
+}
+
+.savings-account-row div,
+.savings-account-row div span {
+  display: block;
+}
+
+.savings-account-row div strong {
+  color: #3a493f;
+  font-size: 12px;
+}
+
+.savings-account-row div span {
+  margin-top: 5px;
+  color: #8b968f;
+  font-size: 10px;
+}
+
+.savings-account-row > strong {
+  color: #246b4d;
+  font-size: 12px;
+  text-align: right;
+}
+
+.savings-note,
+.report-footnote {
+  margin: 8px 0 0;
+  color: #8b968f;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.report-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #7d8981;
+  font-size: 10px;
+}
+
+.report-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.report-legend-income {
+  background: #54a278;
+}
+
+.report-legend-expenses {
+  background: #e4a263;
+}
+
+.report-chart {
+  display: grid;
+  height: 220px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.report-month {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.report-bar-group {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  border-bottom: 1px solid #e8ede9;
+}
+
+.report-bar {
+  width: min(22px, 35%);
+  min-height: 0;
+  border-radius: 5px 5px 0 0;
+}
+
+.report-bar-income {
+  background: #54a278;
+}
+
+.report-bar-expenses {
+  background: #e4a263;
+}
+
+.report-month-label {
+  color: #7d8981;
+  font-size: 10px;
+}
+
+.report-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 19px;
+}
+
+.report-breakdown-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.report-breakdown-heading strong {
+  color: #3a493f;
+  font-size: 11px;
+}
+
+.report-breakdown-heading span {
+  color: #7d8981;
+  font-size: 10px;
+  text-align: right;
+}
+
+.report-progress-track {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: #edf2ee;
+}
+
+.report-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #e4a263;
+}
+
+.allocation-progress-track span {
+  background: #54a278;
+}
+
+.report-empty {
+  min-height: 175px;
+}
+
 .mobile-topbar,
 .mobile-backdrop,
 .mobile-menu-button {
@@ -1022,6 +1252,11 @@ a {
   }
 
   .dashboard-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .savings-panels,
+  .reports-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

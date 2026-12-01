@@ -2,7 +2,17 @@
 
 import { use, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  PiggyBank,
+  Plus,
+  Target,
+  Trash2,
+  Wallet,
+} from "lucide-react";
+import { MetricCard } from "@/components/dashboard/metric-card";
 import { navigationItems } from "@/components/layout/navigation-items";
 import { useFinanceStore } from "@/lib/finance-store";
 import { formatNaira } from "@/lib/format-currency";
@@ -65,6 +75,12 @@ export default function SectionPage({
   if (section === "expenses") {
     return <ExpensesPage itemLabel={item.label} data={data} setData={setData} />;
   }
+  if (section === "savings") {
+    return <SavingsPage itemLabel={item.label} data={data} setData={setData} />;
+  }
+  if (section === "reports") {
+    return <ReportsPage itemLabel={item.label} data={data} setData={setData} />;
+  }
 
   return (
     <div className="page-stack">
@@ -107,6 +123,266 @@ type StoreProps = {
   data: ReturnType<typeof useFinanceStore>[0];
   setData: ReturnType<typeof useFinanceStore>[1];
 };
+
+function SavingsPage({ itemLabel, data }: StoreProps) {
+  const savingsAllocation = data.allocations.find((allocation) => allocation.name === "Savings");
+  const savingsActivity = data.income.flatMap((entry) =>
+    entry.splits.flatMap((split, index) => split.name === "Savings"
+      ? [{
+          id: `${entry.id}-${split.accountId}-${index}`,
+          source: entry.source,
+          date: entry.date,
+          amount: split.amount,
+          accountId: split.accountId,
+          accountName: split.accountName,
+        }]
+      : []),
+  ).sort((first, second) => second.date.localeCompare(first.date));
+  const totalContributions = savingsActivity.reduce((total, entry) => total + entry.amount, 0);
+  const goalsSaved = data.goals.reduce((total, goal) => total + goal.currentAmount, 0);
+  const savingsAccountIds = new Set([
+    ...data.accounts.filter((account) => account.type === "Savings").map((account) => account.id),
+    ...(savingsAllocation ? [savingsAllocation.accountId] : []),
+    ...savingsActivity.map((entry) => entry.accountId),
+  ]);
+  const savingsAccounts = data.accounts.filter((account) => savingsAccountIds.has(account.id));
+  const savingsAccountBalance = savingsAccounts.reduce((total, account) => total + account.balance, 0);
+
+  return (
+    <div className="page-stack">
+      <PageHeader label={itemLabel} description="See the money set aside through your income plan and track progress toward your goals." />
+      <section className="metric-grid savings-metric-grid" aria-label="Savings summary">
+        <MetricCard title="Saved through your plan" amount={formatNaira(totalContributions)} icon={PiggyBank} tone="purple" detail="Recorded Savings allocations" />
+        <MetricCard title="Savings account balance" amount={formatNaira(savingsAccountBalance)} icon={Wallet} tone="green" detail={`${savingsAccounts.length} account${savingsAccounts.length === 1 ? "" : "s"}`} />
+        <MetricCard title="Progress in goals" amount={formatNaira(goalsSaved)} icon={Target} tone="teal" detail={`${data.goals.length} goal${data.goals.length === 1 ? "" : "s"} tracked`} />
+      </section>
+
+      <section className="savings-panels" aria-label="Savings details">
+        <div className="panel savings-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Your goals</h2>
+              <p>Progress recorded against each target.</p>
+            </div>
+            <Link href="/financial-goals" className="section-action">Manage goals</Link>
+          </div>
+          {data.goals.length === 0 ? (
+            <div className="section-empty">
+              <p>Create a financial goal to track a target amount and progress.</p>
+              <Link href="/financial-goals" className="back-link">Create a goal</Link>
+            </div>
+          ) : (
+            <div className="goal-grid savings-goal-grid">
+              {data.goals.map((goal) => {
+                const account = data.accounts.find((item) => item.id === goal.accountId);
+                const progress = goal.targetAmount > 0
+                  ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100)
+                  : 0;
+                return (
+                  <article className="goal-card" key={goal.id}>
+                    <div className="goal-card-heading">
+                      <div><span className="goal-status">SAVINGS GOAL</span><h3>{goal.name}</h3></div>
+                    </div>
+                    <div className="goal-amount"><strong>{formatNaira(goal.currentAmount)}</strong><span>of {formatNaira(goal.targetAmount)}</span></div>
+                    <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
+                    <div className="goal-meta"><span>{account?.name || "Account removed"}</span><span>{progress.toFixed(0)}%</span></div>
+                    {goal.targetDate && <p className="savings-goal-date">Target date: {goal.targetDate}</p>}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="panel savings-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Savings destinations</h2>
+              <p>Current balances in savings accounts and your Savings allocation destination.</p>
+            </div>
+          </div>
+          {savingsAccounts.length === 0 ? (
+            <div className="section-empty">
+              <p>Choose an account for the Savings portion of your income plan.</p>
+              <Link href="/allocations" className="back-link">Set up allocations</Link>
+            </div>
+          ) : (
+            <>
+              <div className="savings-account-list">
+                {savingsAccounts.map((account) => (
+                  <article className="savings-account-row" key={account.id}>
+                    <div><strong>{account.name}</strong><span>{account.type} account</span></div>
+                    <strong>{formatNaira(account.balance)}</strong>
+                  </article>
+                ))}
+              </div>
+              <p className="savings-note">Account balances include all money in each account, including other allocations or spending.</p>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="panel savings-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Recent savings contributions</h2>
+            <p>Income amounts routed to the Savings portion of your plan.</p>
+          </div>
+          <Link href="/income" className="section-action">View income</Link>
+        </div>
+        {savingsActivity.length === 0 ? (
+          <div className="section-empty">
+            <p>No Savings allocations have been recorded yet.</p>
+            <Link href="/income" className="back-link">Record income</Link>
+          </div>
+        ) : (
+          <div className="income-history-list">
+            {savingsActivity.slice(0, 6).map((entry) => (
+              <article className="income-history-row" key={entry.id}>
+                <div><h3>{entry.source}</h3><p>{entry.date} · {entry.accountName}</p></div>
+                <strong>{formatNaira(entry.amount)}</strong>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ReportsPage({ itemLabel, data }: StoreProps) {
+  const today = new Date();
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth() - 5 + index, 1);
+    return {
+      key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
+      label: date.toLocaleDateString("en-NG", { month: "short" }),
+      income: 0,
+      expenses: 0,
+    };
+  });
+  const monthMap = new Map(months.map((month) => [month.key, month]));
+  const income = data.income.filter((entry) => monthMap.has(entry.date.slice(0, 7)));
+  const expenses = data.expenses.filter((entry) => monthMap.has(entry.date.slice(0, 7)));
+
+  for (const entry of income) {
+    const month = monthMap.get(entry.date.slice(0, 7));
+    if (month) month.income += entry.amount;
+  }
+  for (const entry of expenses) {
+    const month = monthMap.get(entry.date.slice(0, 7));
+    if (month) month.expenses += entry.amount;
+  }
+
+  const totalIncome = income.reduce((total, entry) => total + entry.amount, 0);
+  const totalExpenses = expenses.reduce((total, entry) => total + entry.amount, 0);
+  const netCashFlow = totalIncome - totalExpenses;
+  const maxMonthlyAmount = Math.max(0, ...months.flatMap((month) => [month.income, month.expenses]));
+  const categoryTotals = expenses.reduce((totals, entry) => {
+    totals.set(entry.category, (totals.get(entry.category) || 0) + entry.amount);
+    return totals;
+  }, new Map<string, number>());
+  const categories = [...categoryTotals.entries()].sort((first, second) => second[1] - first[1]);
+  const allocationTotals = income.reduce((totals, entry) => {
+    for (const split of entry.splits) {
+      totals.set(split.name, (totals.get(split.name) || 0) + split.amount);
+    }
+    return totals;
+  }, new Map<string, number>());
+  const allocations = ["Business", "Upkeep", "Investment", "Savings"]
+    .map((name) => ({ name, amount: allocationTotals.get(name) || 0 }))
+    .filter((allocation) => allocation.amount > 0);
+
+  return (
+    <div className="page-stack">
+      <PageHeader label={itemLabel} description="Review income, spending, and allocation trends for the last six months." />
+      <section className="metric-grid report-metric-grid" aria-label="Six-month financial summary">
+        <MetricCard title="Income" amount={formatNaira(totalIncome)} icon={ArrowDownLeft} tone="blue" detail="Last 6 months" />
+        <MetricCard title="Expenses" amount={formatNaira(totalExpenses)} icon={Wallet} tone="orange" detail="Last 6 months" />
+        <MetricCard title="Net cash flow" amount={formatNaira(netCashFlow)} icon={PiggyBank} tone="green" detail="Income minus expenses" />
+      </section>
+
+      <section className="panel report-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Income and expenses</h2>
+            <p>Monthly comparison for the last six months.</p>
+          </div>
+          <div className="report-legend" aria-hidden="true">
+            <span><i className="report-legend-income" />Income</span>
+            <span><i className="report-legend-expenses" />Expenses</span>
+          </div>
+        </div>
+        <div
+          className="report-chart"
+          role="img"
+          aria-label={`Monthly income and expenses: ${months.map((month) => `${month.label}: income ${formatNaira(month.income)}, expenses ${formatNaira(month.expenses)}`).join("; ")}`}
+        >
+          {months.map((month) => (
+            <div className="report-month" key={month.key}>
+              <div className="report-bar-group">
+                <span
+                  className="report-bar report-bar-income"
+                  style={{ height: maxMonthlyAmount ? `${Math.max(3, month.income / maxMonthlyAmount * 100)}%` : "0%" }}
+                />
+                <span
+                  className="report-bar report-bar-expenses"
+                  style={{ height: maxMonthlyAmount ? `${Math.max(3, month.expenses / maxMonthlyAmount * 100)}%` : "0%" }}
+                />
+              </div>
+              <span className="report-month-label">{month.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="reports-grid" aria-label="Spending and income allocation details">
+        <div className="panel report-panel">
+          <div className="panel-heading">
+            <div><h2>Spending by category</h2><p>Recorded expenses for the last six months.</p></div>
+          </div>
+          {categories.length === 0 ? (
+            <p className="inline-empty report-empty">No expenses recorded during this period.</p>
+          ) : (
+            <div className="report-breakdown-list">
+              {categories.map(([category, amount]) => {
+                const share = totalExpenses > 0 ? amount / totalExpenses * 100 : 0;
+                return (
+                  <article className="report-breakdown-row" key={category}>
+                    <div className="report-breakdown-heading"><strong>{category}</strong><span>{formatNaira(amount)} · {share.toFixed(0)}%</span></div>
+                    <div className="report-progress-track"><span style={{ width: `${share}%` }} /></div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="panel report-panel">
+          <div className="panel-heading">
+            <div><h2>Income allocation</h2><p>Amounts routed by your plan during this period.</p></div>
+          </div>
+          {allocations.length === 0 ? (
+            <p className="inline-empty report-empty">No allocated income recorded during this period.</p>
+          ) : (
+            <div className="report-breakdown-list">
+              {allocations.map((allocation) => {
+                const share = totalIncome > 0 ? allocation.amount / totalIncome * 100 : 0;
+                return (
+                  <article className="report-breakdown-row" key={allocation.name}>
+                    <div className="report-breakdown-heading"><strong>{allocation.name}</strong><span>{formatNaira(allocation.amount)} · {share.toFixed(0)}%</span></div>
+                    <div className="report-progress-track allocation-progress-track"><span style={{ width: `${share}%` }} /></div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+      <p className="report-footnote">Reports use the dates and amounts recorded in your Pennywise account.</p>
+    </div>
+  );
+}
 
 function AccountsPage({ itemLabel, data, setData }: StoreProps) {
   const [name, setName] = useState("");

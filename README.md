@@ -1,6 +1,6 @@
 # Pennywise
 
-A responsive personal finance app built with Next.js, TypeScript, Tailwind CSS, and Supabase. Users can create an account, keep private finance data, plan income allocations, record income, and track expenses.
+A responsive personal finance app built with Next.js, TypeScript, Tailwind CSS, and Supabase. Users can create an account, keep private finance data, allocate income using a fixed 40% Business / 30% Upkeep / 20% Investment / 10% Savings plan, record income, and track expenses.
 
 ## Run locally
 

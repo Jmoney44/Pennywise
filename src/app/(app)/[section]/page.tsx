@@ -14,6 +14,25 @@ function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+const fixedAllocationPlan = [
+  { name: "Business", percentage: 40 },
+  { name: "Upkeep", percentage: 30 },
+  { name: "Investment", percentage: 20 },
+  { name: "Savings", percentage: 10 },
+] as const;
+
+type FixedAllocationName = (typeof fixedAllocationPlan)[number]["name"];
+type AllocationDestinations = Record<FixedAllocationName, string>;
+
+function hasCompleteAllocationPlan(allocations: MoneyAllocation[], accounts: BankAccount[]) {
+  return allocations.length === fixedAllocationPlan.length
+    && fixedAllocationPlan.every((bucket) => {
+      const allocation = allocations.find((item) => item.name === bucket.name);
+      return allocation?.percentage === bucket.percentage
+        && accounts.some((account) => account.id === allocation.accountId);
+    });
+}
+
 export default function SectionPage({
   params,
 }: {
@@ -216,67 +235,117 @@ function GoalsPage({ itemLabel, data, setData }: StoreProps) {
 }
 
 function AllocationsPage({ itemLabel, data, setData }: StoreProps) {
-  const [name, setName] = useState("");
-  const [percentage, setPercentage] = useState("");
-  const [accountId, setAccountId] = useState("");
-  const [goalId, setGoalId] = useState("");
-
-  const total = data.allocations.reduce((sum, allocation) => sum + allocation.percentage, 0);
-
-  function addAllocation(event: FormEvent) {
-    event.preventDefault();
-    const value = Number(percentage);
-    if (!name.trim() || !accountId || value <= 0 || value + total > 100) return;
-    const allocation: MoneyAllocation = {
-      id: makeId("allocation"),
-      name: name.trim(),
-      percentage: value,
-      accountId,
-      goalId: goalId || undefined,
-    };
-    setData((current) => ({ ...current, allocations: [...current.allocations, allocation] }));
-    setName("");
-    setPercentage("");
-    setAccountId("");
-    setGoalId("");
+  function existingAccount(name: FixedAllocationName) {
+    const accountId = data.allocations.find((allocation) => allocation.name === name)?.accountId;
+    return data.accounts.some((account) => account.id === accountId) ? accountId ?? "" : "";
   }
 
-  function removeAllocation(id: string) {
-    setData((current) => ({ ...current, allocations: current.allocations.filter((allocation) => allocation.id !== id) }));
+  const [destinations, setDestinations] = useState<AllocationDestinations>(() => ({
+    Business: existingAccount("Business"),
+    Upkeep: existingAccount("Upkeep"),
+    Investment: existingAccount("Investment"),
+    Savings: existingAccount("Savings"),
+  }));
+  const [saveNotice, setSaveNotice] = useState("");
+  const configuredCount = fixedAllocationPlan.filter((bucket) =>
+    data.accounts.some((account) => account.id === destinations[bucket.name]),
+  ).length;
+  const hasSavedPlan = hasCompleteAllocationPlan(data.allocations, data.accounts)
+    && fixedAllocationPlan.every((bucket) =>
+      data.allocations.find((allocation) => allocation.name === bucket.name)?.accountId
+        === destinations[bucket.name],
+    );
+
+  function saveAllocationPlan(event: FormEvent) {
+    event.preventDefault();
+    if (configuredCount !== fixedAllocationPlan.length) return;
+
+    const allocations = fixedAllocationPlan.map((bucket): MoneyAllocation => {
+      const existing = data.allocations.find((allocation) => allocation.name === bucket.name);
+      return {
+        id: existing?.id ?? makeId("allocation"),
+        name: bucket.name,
+        percentage: bucket.percentage,
+        accountId: destinations[bucket.name],
+        ...(existing?.goalId ? { goalId: existing.goalId } : {}),
+      };
+    });
+
+    setData((current) => ({ ...current, allocations }));
+    setSaveNotice("Your 40/30/20/10 allocation plan is saved.");
   }
 
   return (
     <div className="page-stack">
-      <PageHeader label={itemLabel} description="Choose the percentage of every income amount that goes to each purpose." />
-      <div className="allocation-summary"><span>Allocation plan</span><strong>{total}% allocated</strong><div className="allocation-total-track"><span style={{ width: `${Math.min(total, 100)}%` }} /></div></div>
+      <PageHeader
+        label={itemLabel}
+        description="Every income entry is divided into your fixed business, upkeep, investment, and savings portions."
+      />
+      <div className="allocation-summary">
+        <span>Fixed income plan</span>
+        <strong>{configuredCount} of 4 destinations selected</strong>
+        <div className="allocation-total-track">
+          <span style={{ width: `${(configuredCount / fixedAllocationPlan.length) * 100}%` }} />
+        </div>
+      </div>
       <div className="finance-layout">
-        <form className="panel finance-form" onSubmit={addAllocation}>
-          <h2>Add allocation</h2>
-          {data.accounts.length === 0 && <p className="form-warning">Add a bank account before creating an allocation.</p>}
-          <label>Purpose<input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Apartment fund" required /></label>
-          <label>Percentage of income<input type="number" min="0.01" max={100 - total} step="0.01" value={percentage} onChange={(event) => setPercentage(event.target.value)} placeholder="25" required /></label>
-          <label>Send to account<select value={accountId} onChange={(event) => setAccountId(event.target.value)} required><option value="">Select account</option>{data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          <label>Link to goal (optional)<select value={goalId} onChange={(event) => setGoalId(event.target.value)}><option value="">No specific goal</option>{data.goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>
-          <button className="primary-button" type="submit" disabled={data.accounts.length === 0 || total >= 100}><Plus size={16} /> Add allocation</button>
+        <form className="panel finance-form allocation-form" onSubmit={saveAllocationPlan}>
+          <h2>Choose destination accounts</h2>
+          <p className="allocation-form-description">The percentages stay fixed. Select a bank account for each portion.</p>
+          {data.accounts.length === 0 && <p className="form-warning">Add a bank account before setting your allocation destinations.</p>}
+          {fixedAllocationPlan.map((bucket) => (
+            <div className="allocation-destination" key={bucket.name}>
+              <div className="allocation-percentage">{bucket.percentage}%</div>
+              <div className="allocation-destination-info">
+                <strong>{bucket.name}</strong>
+                <span>of every income entry</span>
+              </div>
+              <select
+                aria-label={`Bank account for ${bucket.name}`}
+                value={destinations[bucket.name]}
+                onChange={(event) => {
+                  setDestinations((current) => ({ ...current, [bucket.name]: event.target.value }));
+                  setSaveNotice("");
+                }}
+                required
+              >
+                <option value="">Select account</option>
+                {data.accounts.map((account) => (
+                  <option key={account.id} value={account.id}>{account.name}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={data.accounts.length === 0 || configuredCount !== fixedAllocationPlan.length || hasSavedPlan}
+          >
+            {hasSavedPlan ? "Plan saved" : "Save allocation plan"}
+          </button>
+          {saveNotice && <p className="allocation-save-notice" role="status">{saveNotice}</p>}
         </form>
         <section className="panel finance-list">
-          <div className="panel-heading"><div><h2>Income plan</h2><p>{data.allocations.length} destination{data.allocations.length === 1 ? "" : "s"}</p></div></div>
-          {data.allocations.length === 0 ? <p className="inline-empty">No allocation rules yet. Add where each percentage should enter.</p> : (
-            <div className="allocation-list">
-              {data.allocations.map((allocation) => {
-                const account = data.accounts.find((item) => item.id === allocation.accountId);
-                const goal = data.goals.find((item) => item.id === allocation.goalId);
-                return (
-                  <article className="allocation-row" key={allocation.id}>
-                    <div className="allocation-percentage">{allocation.percentage}%</div>
-                    <div className="allocation-info"><h3>{allocation.name}</h3><p>{account?.name || "Unknown account"}{goal ? ` • ${goal.name}` : ""}</p></div>
-                    <button type="button" className="icon-button" aria-label={`Remove ${allocation.name}`} onClick={() => removeAllocation(allocation.id)}><Trash2 size={15} /></button>
-                  </article>
-                );
-              })}
-              {100 - total > 0 && <div className="unallocated-row"><strong>{100 - total}% unallocated</strong><span>Will remain for discretionary spending</span></div>}
+          <div className="panel-heading">
+            <div>
+              <h2>Allocation breakdown</h2>
+              <p>Every income entry is fully assigned across these four portions.</p>
             </div>
-          )}
+          </div>
+          <div className="allocation-list">
+            {fixedAllocationPlan.map((bucket) => {
+              const account = data.accounts.find((item) => item.id === destinations[bucket.name]);
+              return (
+                <article className="allocation-row" key={bucket.name}>
+                  <div className="allocation-percentage">{bucket.percentage}%</div>
+                  <div className="allocation-info">
+                    <h3>{bucket.name}</h3>
+                    <p>{account?.name || "Choose a destination account"}</p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>
@@ -284,8 +353,17 @@ function AllocationsPage({ itemLabel, data, setData }: StoreProps) {
 }
 
 function calculateSplits(amount: number, data: StoreProps["data"]): AllocationSplit[] {
-  const splits = data.allocations.map((allocation) => {
-    const cents = Math.round(amount * allocation.percentage);
+  const allocations = fixedAllocationPlan
+    .map((bucket) => data.allocations.find((allocation) => allocation.name === bucket.name))
+    .filter((allocation): allocation is MoneyAllocation => allocation !== undefined);
+  const amountInCents = Math.round(amount * 100);
+  let allocatedCents = 0;
+
+  return allocations.map((allocation, index) => {
+    const cents = index === allocations.length - 1
+      ? amountInCents - allocatedCents
+      : Math.round(amountInCents * allocation.percentage / 100);
+    allocatedCents += cents;
     const account = data.accounts.find((item) => item.id === allocation.accountId);
     return {
       name: allocation.name,
@@ -296,7 +374,6 @@ function calculateSplits(amount: number, data: StoreProps["data"]): AllocationSp
       goalId: allocation.goalId,
     };
   });
-  return splits;
 }
 
 function IncomePage({ itemLabel, data, setData }: StoreProps) {
@@ -304,14 +381,15 @@ function IncomePage({ itemLabel, data, setData }: StoreProps) {
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const numericAmount = Number(amount) || 0;
-  const splits = calculateSplits(numericAmount, data);
-  const allocatedPercentage = data.allocations.reduce((sum, allocation) => sum + allocation.percentage, 0);
+  const allocationPlanReady = hasCompleteAllocationPlan(data.allocations, data.accounts);
+  const splits = allocationPlanReady ? calculateSplits(numericAmount, data) : [];
+  const allocatedPercentage = allocationPlanReady ? 100 : 0;
   const allocatedAmount = splits.reduce((sum, split) => sum + split.amount, 0);
 
   function addIncome(event: FormEvent) {
     event.preventDefault();
     if (!source.trim() || numericAmount <= 0) return;
-    if (allocatedPercentage > 100) return;
+    if (!allocationPlanReady || allocatedPercentage !== 100) return;
 
     const entry = {
       id: makeId("income"),
@@ -351,11 +429,11 @@ function IncomePage({ itemLabel, data, setData }: StoreProps) {
       <div className="finance-layout income-layout">
         <form className="panel finance-form" onSubmit={addIncome}>
           <h2>Record income</h2>
-          {data.allocations.length === 0 && <p className="form-warning">Create an allocation plan before routing income.</p>}
+          {!allocationPlanReady && <p className="form-warning">Set all four destination accounts in Allocations before routing income.</p>}
           <label>Income source<input value={source} onChange={(event) => setSource(event.target.value)} placeholder="e.g. Monthly salary" required /></label>
           <label>Amount received<input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="₦0.00" required /></label>
           <label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
-          <button className="primary-button" type="submit" disabled={numericAmount <= 0 || data.allocations.length === 0}><Plus size={16} /> Divide income</button>
+          <button className="primary-button" type="submit" disabled={numericAmount <= 0 || !allocationPlanReady}><Plus size={16} /> Divide income</button>
         </form>
         <section className="panel finance-list">
           <div className="panel-heading"><div><h2>Where it will go</h2><p>{numericAmount > 0 ? formatNaira(numericAmount) : "Enter an amount"}</p></div></div>

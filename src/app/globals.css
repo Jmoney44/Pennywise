@@ -572,19 +572,22 @@ a {
 }
 
 .savings-metric-grid,
-.report-metric-grid {
+.report-metric-grid,
+.investment-metric-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .savings-panels,
-.reports-grid {
+.reports-grid,
+.investment-panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
 .savings-panel,
-.report-panel {
+.report-panel,
+.investment-panel {
   min-width: 0;
   padding: 21px;
 }
@@ -630,7 +633,8 @@ a {
   font-size: 10px;
 }
 
-.savings-account-list {
+.savings-account-list,
+.investment-account-list {
   display: flex;
   flex-direction: column;
   margin-top: 15px;
@@ -645,12 +649,27 @@ a {
   padding: 13px 0;
 }
 
+.investment-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #eff2ef;
+  padding: 13px 0;
+}
+
 .savings-account-row:last-child {
   border-bottom: 0;
 }
 
+.investment-account-row:last-child {
+  border-bottom: 0;
+}
+
 .savings-account-row div,
-.savings-account-row div span {
+.savings-account-row div span,
+.investment-account-row div,
+.investment-account-row div span {
   display: block;
 }
 
@@ -659,7 +678,18 @@ a {
   font-size: 12px;
 }
 
+.investment-account-row div strong {
+  color: #3a493f;
+  font-size: 12px;
+}
+
 .savings-account-row div span {
+  margin-top: 5px;
+  color: #8b968f;
+  font-size: 10px;
+}
+
+.investment-account-row div span {
   margin-top: 5px;
   color: #8b968f;
   font-size: 10px;
@@ -671,12 +701,66 @@ a {
   text-align: right;
 }
 
+.investment-account-row > strong {
+  color: #246b4d;
+  font-size: 12px;
+  text-align: right;
+}
+
 .savings-note,
+.investment-note,
 .report-footnote {
   margin: 8px 0 0;
   color: #8b968f;
   font-size: 10px;
   line-height: 1.55;
+}
+
+.investment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.investment-plan-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  border: 1px solid #edf1ee;
+  border-radius: 10px;
+  background: #fbfcfb;
+  padding: 13px;
+}
+
+.investment-plan-percent {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #edf6f0;
+  color: #28704f;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.investment-plan-card div,
+.investment-plan-card div span {
+  display: block;
+}
+
+.investment-plan-card div strong {
+  color: #3a493f;
+  font-size: 11px;
+}
+
+.investment-plan-card div span {
+  margin-top: 5px;
+  color: #8b968f;
+  font-size: 10px;
 }
 
 .report-legend {
@@ -1256,7 +1340,8 @@ a {
   }
 
   .savings-panels,
-  .reports-grid {
+  .reports-grid,
+  .investment-panels {
     grid-template-columns: minmax(0, 1fr);
   }
 

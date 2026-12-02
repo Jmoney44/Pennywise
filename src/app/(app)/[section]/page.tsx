@@ -10,6 +10,7 @@ import {
   Plus,
   Target,
   Trash2,
+  TrendingUp,
   Wallet,
 } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -74,6 +75,9 @@ export default function SectionPage({
   }
   if (section === "expenses") {
     return <ExpensesPage itemLabel={item.label} data={data} setData={setData} />;
+  }
+  if (section === "investments") {
+    return <InvestmentsPage itemLabel={item.label} data={data} setData={setData} />;
   }
   if (section === "savings") {
     return <SavingsPage itemLabel={item.label} data={data} setData={setData} />;
@@ -380,6 +384,149 @@ function ReportsPage({ itemLabel, data }: StoreProps) {
         </div>
       </section>
       <p className="report-footnote">Reports use the dates and amounts recorded in your Pennywise account.</p>
+    </div>
+  );
+}
+
+function InvestmentsPage({ itemLabel, data }: StoreProps) {
+  const investmentAllocation = data.allocations.find((allocation) => allocation.name === "Investment");
+  const contributions = data.income.flatMap((entry) =>
+    entry.splits.flatMap((split, index) => split.name === "Investment"
+      ? [{
+          id: `${entry.id}-${split.accountId}-${index}`,
+          source: entry.source,
+          date: entry.date,
+          amount: split.amount,
+          accountId: split.accountId,
+          accountName: split.accountName,
+        }]
+      : []),
+  ).sort((first, second) => second.date.localeCompare(first.date));
+  const totalContributions = contributions.reduce((total, entry) => total + entry.amount, 0);
+  const investmentAccountIds = new Set([
+    ...data.accounts.filter((account) => account.type === "Investment").map((account) => account.id),
+    ...(investmentAllocation ? [investmentAllocation.accountId] : []),
+    ...contributions.map((entry) => entry.accountId),
+  ]);
+  const investmentAccounts = data.accounts.filter((account) => investmentAccountIds.has(account.id));
+  const investmentAccountBalance = investmentAccounts.reduce((total, account) => total + account.balance, 0);
+
+  return (
+    <div className="page-stack">
+      <PageHeader
+        label={itemLabel}
+        description="Keep investment destinations and the money routed to them together in one view."
+      />
+      <section className="metric-grid investment-metric-grid" aria-label="Investment summary">
+        <MetricCard
+          title="Allocated to investments"
+          amount={formatNaira(totalContributions)}
+          icon={TrendingUp}
+          tone="blue"
+          detail="Recorded Investment portions"
+        />
+        <MetricCard
+          title="Investment account balance"
+          amount={formatNaira(investmentAccountBalance)}
+          icon={Wallet}
+          tone="green"
+          detail={`${investmentAccounts.length} destination account${investmentAccounts.length === 1 ? "" : "s"}`}
+        />
+        <MetricCard
+          title="Income allocation"
+          amount={investmentAllocation ? `${investmentAllocation.percentage}%` : "20%"}
+          icon={ArrowDownLeft}
+          tone="teal"
+          detail={investmentAllocation ? "Current plan" : "Fixed plan · choose an account"}
+        />
+      </section>
+
+      <section className="investment-panels" aria-label="Investment details">
+        <div className="panel investment-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Investment accounts</h2>
+              <p>Accounts marked Investment or used as an Investment destination.</p>
+            </div>
+            <Link href="/accounts" className="section-action">Manage accounts</Link>
+          </div>
+          {investmentAccounts.length === 0 ? (
+            <div className="section-empty">
+              <p>Add an Investment account or choose an account for the Investment portion of your income plan.</p>
+              <div className="investment-actions">
+                <Link href="/accounts" className="back-link">Add an account</Link>
+                <Link href="/allocations" className="back-link">Set allocation</Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="investment-account-list">
+                {investmentAccounts.map((account) => (
+                  <article className="investment-account-row" key={account.id}>
+                    <div><strong>{account.name}</strong><span>{account.type} account</span></div>
+                    <strong>{formatNaira(account.balance)}</strong>
+                  </article>
+                ))}
+              </div>
+              <p className="investment-note">
+                Balances show the full account amount. If an account receives other allocation portions, those funds are included too.
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="panel investment-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Investment allocation</h2>
+              <p>Income routed to your Investment destination.</p>
+            </div>
+            <Link href="/allocations" className="section-action">Manage plan</Link>
+          </div>
+          <div className="investment-plan-card">
+            <span className="investment-plan-percent">{investmentAllocation?.percentage ?? 20}%</span>
+            <div>
+              <strong>Investment portion</strong>
+              <span>
+                {investmentAllocation
+                  ? investmentAccounts.find((account) => account.id === investmentAllocation.accountId)?.name
+                    || "Destination account unavailable"
+                  : "Choose an account in Allocations"}
+              </span>
+            </div>
+          </div>
+          <p className="investment-note">
+            Pennywise tracks contributions and account balances. It does not currently track asset prices, portfolio value, or investment returns.
+          </p>
+        </div>
+      </section>
+
+      <section className="panel investment-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Recent investment contributions</h2>
+            <p>Recorded income routed to the Investment portion.</p>
+          </div>
+          <Link href="/income" className="section-action">View income</Link>
+        </div>
+        {contributions.length === 0 ? (
+          <div className="section-empty">
+            <p>No investment contributions have been recorded yet.</p>
+            <Link href={investmentAllocation ? "/income" : "/allocations"} className="back-link">
+              {investmentAllocation ? "Record income" : "Set up allocations"}
+            </Link>
+          </div>
+        ) : (
+          <div className="income-history-list">
+            {contributions.slice(0, 6).map((entry) => (
+              <article className="income-history-row" key={entry.id}>
+                <div><h3>{entry.source}</h3><p>{entry.date} · {entry.accountName}</p></div>
+                <strong>{formatNaira(entry.amount)}</strong>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

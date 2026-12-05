@@ -1103,6 +1103,31 @@ a {
   margin-top: 9px;
 }
 
+.goal-contribution-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.goal-contribution-form input {
+  width: 0;
+  min-width: 0;
+  height: 36px;
+  flex: 1;
+  border: 1px solid #dde6df;
+  border-radius: 9px;
+  color: #26362c;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.goal-contribution-form .primary-button {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .allocation-summary {
   display: grid;
   grid-template-columns: 1fr auto;

@@ -593,6 +593,7 @@ function GoalsPage({ itemLabel, data, setData }: StoreProps) {
   const [target, setTarget] = useState("");
   const [accountId, setAccountId] = useState("");
   const [targetDate, setTargetDate] = useState("");
+  const [contributionAmounts, setContributionAmounts] = useState<Record<string, string>>({});
 
   function addGoal(event: FormEvent) {
     event.preventDefault();
@@ -620,9 +621,23 @@ function GoalsPage({ itemLabel, data, setData }: StoreProps) {
     }));
   }
 
+  function recordContribution(event: FormEvent<HTMLFormElement>, goalId: string) {
+    event.preventDefault();
+    const amount = Number(contributionAmounts[goalId]);
+    if (!Number.isFinite(amount) || amount <= 0) return;
+
+    setData((current) => ({
+      ...current,
+      goals: current.goals.map((goal) => goal.id === goalId
+        ? { ...goal, currentAmount: Math.round((goal.currentAmount + amount) * 100) / 100 }
+        : goal),
+    }));
+    setContributionAmounts((current) => ({ ...current, [goalId]: "" }));
+  }
+
   return (
     <div className="page-stack">
-      <PageHeader label={itemLabel} description="Turn your plans into measurable targets." />
+      <PageHeader label={itemLabel} description="Track your targets and record contributions as you save. Contributions update goal progress, not account balances." />
       <div className="finance-layout">
         <form className="panel finance-form" onSubmit={addGoal}>
           <h2>Add a goal</h2>
@@ -646,6 +661,22 @@ function GoalsPage({ itemLabel, data, setData }: StoreProps) {
                     <div className="goal-amount"><strong>{formatNaira(goal.currentAmount)}</strong><span>of {formatNaira(goal.targetAmount)}</span></div>
                     <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
                     <div className="goal-meta"><span>{account?.name || "No account"}</span><span>{progress.toFixed(0)}%</span></div>
+                    <form className="goal-contribution-form" onSubmit={(event) => recordContribution(event, goal.id)}>
+                      <input
+                        aria-label={`Contribution amount for ${goal.name}`}
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={contributionAmounts[goal.id] ?? ""}
+                        onChange={(event) => setContributionAmounts((current) => ({
+                          ...current,
+                          [goal.id]: event.target.value,
+                        }))}
+                        placeholder="Amount"
+                        required
+                      />
+                      <button className="primary-button" type="submit">Add contribution</button>
+                    </form>
                   </article>
                 );
               })}
